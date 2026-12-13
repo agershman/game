@@ -200,3 +200,22 @@ h2{text-shadow:0 2px #a73a68,0 4px #250e44;-webkit-text-stroke:.03em currentColo
 @media(orientation:landscape) and (max-height:520px){
  #raceFooter .hint{display:none}
 }
+.steering{display:flex;gap:10px;align-items:center;justify-content:center;max-width:100%}
+#panel .steering{margin:8px auto 14px}
+.steering .modeSelect{width:198px;max-width:100%;margin:0;flex-shrink:1;border-radius:24px;padding:4px}
+.steering button{min-height:40px;padding:5px 9px;font-size:16px;font-weight:900;border-radius:22px}
+.steering .modeSelect [aria-pressed=true]{background:#ffdf65;color:#361856}
+.steering #center{min-height:44px;background:#382069;border:2px solid #b99af9}
+#quickCenter{color:var(--gold)}
+#status{pointer-events:none}
+@media(max-width:355px),(orientation:landscape) and (max-width:690px){
+ .steering .modeSelect{width:152px}
+ .steering button{font-size:14px;padding:4px 6px}
+}
+@media(orientation:landscape) and (max-height:420px){
+ #panel:has(.steering){padding:12px 22px 18px}
+ #panel:has(.steering) h2{margin-bottom:8px}
+ #panel:has(.steering) .rules{font-size:14px;margin-bottom:6px}
+ #panel .steering{margin:6px auto}
+ #panel:has(.steering) .action{min-height:42px;padding:8px 16px;margin-top:6px}
+}

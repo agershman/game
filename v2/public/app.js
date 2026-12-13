@@ -15,7 +15,11 @@ const renderer=makeRenderer($('world'));
 let audio=null,muted=false,g=null,role='',aim=null,solo=false,seen=0,clock=0,scoreKey='',lastCount='',state=null,notice,back=null;
 let channel=null,code='',myId=-1,config=null,prevView='',locked=null,wake=null;
 let dashPending=false,mode='rush',snapshotTime=0;
-let move=[0,0],pointer=null,tilt=false,center=null,seq=0,wasMoving=false;
+let move=[0,0],pointer=null,seq=0,wasMoving=false;
+const touchDevice=matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0;
+const tilt=new TiltSteering(window,updateTilt,(x,y)=>{
+  if(pointer===null)steer(x,y);
+});
 function toast(t,ms=3000){
   clearTimeout(notice);$('status').textContent=t;show('status',!!t);
   if(t)notice=setTimeout(()=>show('status',false),ms);
@@ -59,7 +63,7 @@ function home(leave=true){
   if(leave&&channel)send({op:'leave'});
   if(channel)channel.close();
   channel=null;role='';g=null;solo=false;aim=null;keys.clear();state=null;
-  prevView='';code='';myId=-1;lastCount='';seen=0;scoreKey='';move=[0,0];pointer=null;tilt=false;center=null;
+  prevView='';code='';myId=-1;lastCount='';seen=0;scoreKey='';move=[0,0];pointer=null;tilt.disable();
   ['home','brand','help','stage'].forEach(id=>show(id));
   ['control','scores','raceFooter','count','guide'].forEach(id=>show(id,false));
   clearModal();toast('');html('control','');
@@ -70,8 +74,9 @@ function help(){
   modal('How to play',
     '<div class="row"><img class="avatar" src="'+Art.star.src+'"><div><strong>Grab the stars</strong>Rush lasts 60 seconds. Stars come back, and each is worth two points in the final 10 seconds.</div></div>'+
     '<div class="row">'+pic(0)+'<div><strong>Watch the edge</strong>Bump a rival or the rim to lose one star. Dash through rivals to dodge. In Classic you drop all your stars, and the last pickup ends the race.</div></div>'+
-    '<div class="row">'+pic(1)+'<div><strong>Play together</strong>Host on a TV or laptop. Up to four phones can scan the QR or enter the room code. Drag the joystick or turn on tilt.</div></div>'+
-    '<p>Solo play uses the arrow keys, WASD, or a tap on the island. Space dashes.</p>'+btn('ok','Got it'),clearModal);
+    '<div class="row">'+pic(1)+'<div><strong>Play together</strong>Host on a TV or laptop. Up to four phones can scan the QR or enter the room code. Drag the joystick to steer.</div></div>'+
+    '<p>On a phone, choose Tilt and lean toward the direction you want to go. Recenter if you change your grip.</p>'+
+    '<p>Solo also supports tapping the island, arrow keys or WASD. Space dashes.</p>'+btn('ok','Got it'),clearModal);
   on('ok',clearModal);
 }
 on('help',help);
@@ -114,10 +119,11 @@ function hud(){
 function playUI(){
   clearModal();seen=0;scoreKey='';lastCount='';aim=null;keys.clear();
   show('home',false);show('brand',false);show('help',false);show('scores');show('raceFooter');show('count',false);
-  const info=solo?(matchMedia('(pointer:coarse)').matches?'Tap a star to move':'WASD / arrows or click to move'):'Room '+code;
+  const info=solo?soloHint():'Room '+code;
   html('raceFooter','<span class="hint">'+info+'</span>'+(g.mode==='rush'?'<b id="clock"></b>'+(solo?btn('dash','Dash','action gold'):''):'')+(role==='watch'?btn('exit','Leave','plain'):btn('pause',icon('pause'),'small')));
   on('dash',dash);on('exit',()=>home());on('pause',()=>operate('pause'));
   if($('pause'))$('pause').setAttribute('aria-label','Pause');
+  updateTilt();
   hud();
 }
 function startSolo(){
@@ -133,7 +139,10 @@ function chooseMode(fn){
   on('rushMode',()=>fn('rush'));on('classicMode',()=>fn('classic'));
 }
 function soloMenu(){
-  modal('Solo race',options(mode)+btn('race',icon('play')+'Start race'),clearModal);
+  modal('Solo race',options(mode)+steeringOptions()+btn('race',icon('play')+'Start race'),()=>{
+    tilt.disable();clearModal();toast('');
+  });
+  bindSteering();
   chooseMode(m=>{mode=m;soloMenu();});on('race',startSolo);
 }
 on('solo',soloMenu);
@@ -147,9 +156,10 @@ function operate(op){
 function paused(){
   const missing=state&&state.players.filter(p=>!p.online).map(p=>esc(p.name));
   const msg=state&&!state.display?'Waiting for the main display…':missing&&missing.length?'Reconnecting '+missing.join(', ')+'…':'';
-  modal('Paused',(msg?'<p>'+msg+'</p>':'')+(role==='watch'?'<p>Waiting for the host</p>':msg?'':btn('resume','Resume'))+
+  modal('Paused',(msg?'<p>'+msg+'</p>':'')+(solo?steeringOptions():'')+(role==='watch'?'<p>Waiting for the host</p>':msg?'':btn('resume','Resume'))+
     (role==='host'?'<div>'+btn('lobby','Back to lobby','plain')+'</div>':'')+'<div>'+btn('quit',role==='host'?'End room':'Leave game','plain')+'</div>');
   on('quit',()=>home());on('lobby',()=>operate('lobby'));on('resume',()=>operate('resume'));
+  if(solo)bindSteering();
 }
 function results(){
   const best=Game.winners(g);sound('over');
@@ -192,7 +202,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&document.activeElement===document.body&&!role&&$('overlay').hidden)$('host').click();
 });
 document.addEventListener('keyup',e=>keys.delete(e.key));
-function release(){keys.clear();pointer=null;aim=null;move=[0,0];if(role==='player')steer(0,0);}
+function release(){keys.clear();pointer=null;aim=null;steer(0,0);if(tilt.active)tilt.recenter();}
 window.addEventListener('blur',release);
 document.addEventListener('visibilitychange',()=>{
   release();
@@ -200,10 +210,13 @@ document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&role)stayAwake();
 });
 function pointAt(e){
-  if(solo&&g&&['count','race'].includes(g.phase))aim=[e.clientX,e.clientY+Math.min(innerHeight/348,innerWidth/468)*8];
+  if(!solo||!g||!['count','race'].includes(g.phase))return;
+  aim=[e.clientX,e.clientY+Math.min(innerHeight/348,innerWidth/468)*8];
+  if(tilt.active)$('world').setPointerCapture(e.pointerId);
 }
 $('world').onpointerdown=pointAt;
 $('world').onpointermove=e=>{if(e.buttons)pointAt(e)};
+$('world').onlostpointercapture=()=>{if(tilt.active)aim=null;};
 let prev=0,pool=0;
 function frame(ms){
   clock=ms/1000;
@@ -381,10 +394,9 @@ function controller(transition,changed){
       '<div class="pixel" id="points"></div>'+btn('leave','Leave','plain')+'</div>'+
       '<section class="padCenter"><div id="instruction"></div><div id="pad" role="application" aria-label="Drag to steer your unicorn">'+
       '<i></i><i></i><i></i><i></i><div id="knob"></div></div></section>'+
-      '<div class="padBottom"><div id="commands"></div><div class="modes">'+btn('tilt','Enable tilt','plain')+btn('center','Recenter','plain')+'</div></div>');
+      '<div class="padBottom"><div id="commands"></div>'+steeringOptions()+'</div>');
     on('leave',()=>home());
-    on('tilt',toggleTilt);on('center',()=>{center=null;toast('Hold your phone still to center it.');});
-    show('center',false);bindPad();
+    bindSteering();bindPad();
   }
   const score=state.scores.find(s=>s[0]===myId);
   $('points').textContent=(score?score[1]:0)+' ★';
@@ -415,7 +427,7 @@ function controller(transition,changed){
     if(navigator.vibrate)navigator.vibrate(current>previous?20:[35,35,35]);
   }
   const win=phase==='over'&&score&&state.scores.every(s=>s[1]<=score[1]);
-  const labels={lobby:state.players.length+' of 4 joined',count:'Get ready… '+Math.max(1,state.time),race:(tilt?'Tilt':'Drag')+' to steer'+(state.mode==='rush'?' · '+state.time+'s':''),paused:'Race paused',over:win?'You won!':'Race finished'};
+  const labels={lobby:state.players.length+' of 4 joined',count:'Get ready… '+Math.max(1,state.time),race:(tilt.active?'Tilt':'Drag')+' to steer'+(state.mode==='rush'?' · '+state.time+'s':''),paused:'Race paused',over:win?'You won!':'Race finished'};
   $('instruction').textContent=labels[phase];
 }
 function steer(x,y){
@@ -438,26 +450,38 @@ function bindPad(){
     if(pointer===e.pointerId){pointer=null;steer(0,0);}
   };
 }
-async function toggleTilt(){
-  if(!tilt)try{
-    if(!window.isSecureContext||!window.DeviceOrientationEvent)throw Error();
-    if(typeof DeviceOrientationEvent.requestPermission==='function'&&(await DeviceOrientationEvent.requestPermission())!=='granted')throw Error();
-  }catch{return toast('Tilt needs HTTPS and motion access. The joystick is ready.',4600);}
-  tilt=!tilt;center=null;steer(0,0);
-  if(tilt){
-    toast('Hold your phone comfortably, then tilt it to steer.');
-    setTimeout(()=>{if(tilt&&!center){toggleTilt();toast('No motion detected. Use the joystick.');}},3000);
-  }
-  $('tilt').textContent=tilt?'Turn off tilt':'Enable tilt';show('center',tilt);
+function soloHint(){
+  if(tilt.active)return 'Tilt to steer';
+  return touchDevice?'Tap a star to move':'WASD / arrows or click to move';
 }
-window.addEventListener('deviceorientation',e=>{
-  if(!tilt||pointer!==null||e.beta==null||e.gamma==null||document.hidden)return;
-  const a=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*Math.PI/180;
-  if(!center||a!==center.a)center={x:e.gamma,y:e.beta,a};
-  const x=e.gamma-center.x,y=e.beta-center.y;
-  const dead=v=>Math.sign(v)*Math.max(0,Math.abs(v)-4)/19;
-  steer(dead(x*Math.cos(a)+y*Math.sin(a)),dead(y*Math.cos(a)-x*Math.sin(a)));
-});
+function steeringOptions(){
+  if(role!=='player'&&!touchDevice)return '';
+  return '<div class="steering" role="group" aria-label="Steering">'+
+    '<div class="modes modeSelect">'+btn('touch','Touch','')+btn('tilt','Tilt','')+'</div>'+
+    btn('center','Recenter','')+'</div>';
+}
+function recenter(){
+  aim=null;tilt.recenter();toast('Hold still to set your center.',1500);
+}
+on('quickCenter',recenter);
+function bindSteering(){
+  on('touch',()=>tilt.disable());
+  on('tilt',()=>tilt.enable());
+  on('center',recenter);
+  updateTilt();
+}
+function updateTilt(message){
+  if($('tilt')){
+    $('touch').setAttribute('aria-pressed',String(!tilt.active));
+    $('tilt').setAttribute('aria-pressed',String(tilt.active));
+    $('tilt').textContent=tilt.pending?'Hold still…':'Tilt';
+    show('center',tilt.active);
+  }
+  show('quickCenter',solo&&tilt.active);
+  if(solo)$('raceFooter').querySelector('.hint').textContent=soloHint();
+  if(tilt.active)aim=null;
+  if(message)toast(message,3500);
+}
 setInterval(()=>{
   if(role!=='player'||!state||!['count','race'].includes(state.phase))return;
   const [x,y]=steering();

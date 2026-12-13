@@ -7,8 +7,8 @@ A new isometric version of Race to Candy Mountain for one to four players. The b
 1. Open the game in Samsung Internet, LG Web Browser or another modern browser. Choose **Host game**. You can also connect a laptop over HDMI or mirror its screen. Roku TVs need the latter approach because they have no built-in web browser.
 2. On each phone scan the QR code, or open the address shown on the display and choose **Join game**. Enter the five-letter code. Nicknames are optional. **Join race** assigns a unicorn.
 3. The first phone or the host can select the rules and start the race. The first phone can also pause, resume and start a rematch. Use **Join game** and **Watch on this TV** on another display to follow the same race.
-4. Drag the joystick in the direction you want to move on the screen. Release it to stop. For tilt, hold the phone comfortably, enable tilt and allow sensor access. Use **Recenter** if you change your grip. Touch remains available.
-5. In **Play solo**, use WASD, arrows or tap a destination. Press Space to dash and Escape to pause. Three CPU opponents join.
+4. Each phone starts on **Touch**. Drag the joystick to steer and release to stop. For **Tilt**, hold the phone comfortably, tap **Tilt** and allow motion access if prompted. Lower the edge facing the direction you want to travel. Return to your starting position to stop. Use **Recenter** if you change your grip. You can still drag the joystick or switch back to **Touch**.
+5. In **Play solo** on a phone, choose **Touch** or **Tilt** before starting or from the pause menu. With tilt on, the target button in the upper left recenters your grip. Hold a spot on the island to override tilt until you lift your finger. With touch on, tap a destination. Keyboard players can use WASD or arrows, Space to dash and Escape to pause. Three CPU opponents join.
 
 | Rule | Rush | Classic |
 | --- | --- | --- |

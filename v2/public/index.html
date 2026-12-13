@@ -23,7 +23,15 @@
   <canvas id="arena" aria-hidden="true"></canvas>
   <canvas id="world" aria-label="Floating island with four unicorns racing to collect nine stars"></canvas>
   <h1 id="brand"><img id="logo" src="title.png" alt="Unicorn Rush"></h1>
-  <div class="tools left"><button class="small help" id="help" aria-label="How to play">?</button></div>
+  <div class="tools left">
+    <button class="small help" id="help" aria-label="How to play">?</button>
+    <button class="small" id="quickCenter" aria-label="Recenter tilt" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="8" fill="none"/><circle cx="12" cy="12" r="2"/>
+        <path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>
+      </svg>
+    </button>
+  </div>
   <div class="tools right">
     <button class="small" id="sound" aria-label="Mute sound"><svg><use href="#i-volume"/></svg></button>
     <button class="small" id="full" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
@@ -48,5 +56,6 @@
 <script src="arena.js"></script>
 <script src="qr.js"></script>
 <script src="render.js"></script>
+<script src="tilt.js"></script>
 <script src="app.js"></script>
 </body></html>
